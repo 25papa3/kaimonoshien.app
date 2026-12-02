@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>お買い物メモ - 上下分割ショッピング補助アプリ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-app: #f6f7f4;
+      --bg-card: #ffffff;
+      --accent: #16a34a;
+      --accent-soft: #dcfce7;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Noto Sans JP', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e7eae4;
+      color: #1c1917;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Custom subtle scrollbars for split panes */
+    .pane-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .pane-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .pane-scroll::-webkit-scrollbar-thumb {
+      background: rgba(120, 113, 108, 0.25);
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+  <!-- Smartphone Frame Container -->
+  <div id="appShell" class="w-full max-w-md h-[100dvh] sm:h-[94dvh] sm:max-h-[860px] bg-[#f6f7f4] sm:rounded-[28px] sm:shadow-2xl sm:border sm:border-stone-300/80 flex flex-col overflow-hidden relative">
+
+    <!-- Compact Top Header -->
+    <header class="shrink-0 bg-white border-b border-stone-200 px-3.5 py-2.5 flex items-center justify-between gap-2 z-10">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-4.5 h-4.5 w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-1.5 6h13M10 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-bold text-stone-800 truncate">お買い物リスト</h1>
+            <span id="storeBadge" class="hidden text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 truncate max-w-[110px]"></span>
+          </div>
+          <p id="headerSub" class="text-[11px] text-stone-500 truncate">上下分割・タップで追加</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Mode Toggle Pill -->
+        <button id="modeToggleBtn" type="button" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition-colors flex items-center gap-1 bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200" title="買い物中モード切替">
+          <span id="modeDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+          <span id="modeLabel">作成中</span>
+        </button>
+        <!-- Settings Button -->
+        <button id="openSettingsBtn" type="button" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition-colors" aria-label="設定">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         TOP PANE: 結果リスト (Shopping List with Remarks per row)
+         ========================================================= -->
+    <section id="topPane" class="flex-1 min-h-0 flex flex-col bg-white border-b-4 border-stone-200/90">
+      <!-- Fullscreen Return Bar (全件入力了時のみ上段の上に表示) -->
+      <div id="fullListReturnBar" class="hidden shrink-0 px-3 py-2 bg-emerald-700 text-white flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold">お買い物リスト（全画面表示）</span>
+        <button id="backToPresetBtn" type="button" class="text-xs font-bold bg-white text-emerald-800 hover:bg-emerald-50 active:scale-95 px-3 py-1.5 rounded-lg shadow-sm transition-all">
+          プリセットに戻る
+        </button>
+      </div>
+      <!-- Top Pane Sub-bar -->
+      <div class="shrink-0 px-3 py-1.5 bg-emerald-50/70 border-b border-emerald-100 flex items-center justify-between gap-1.5 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-bold text-emerald-900">結果リスト</span>
+          <span id="countBadge" class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white">0点</span>
+          <span id="checkedCountText" class="text-[10px] text-emerald-800 font-medium hidden"></span>
+        </div>
+        <div class="flex items-center gap-1">
+          <div id="listFilterGroup" class="flex items-center bg-white/90 border border-emerald-200 rounded-lg p-0.5 text-[10px] font-semibold">
+            <button type="button" data-list-filter="all" class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white">すべて</button>
+            <button type="button" data-list-filter="unchecked" class="px-1.5 py-0.5 rounded-md text-stone-600 hover:bg-stone-100">未済</button>
+            <button type="button" data-list-filter="checked" class="px-1.5 py-0.5 rounded-md text-stone-600 hover:bg-stone-100">既済</button>
+          </div>
+          <button id="clearCheckedBtn" type="button" class="hidden text-[10px] font-medium text-emerald-700 hover:text-emerald-900 px-1.5 py-1 rounded-md hover:bg-emerald-100 transition-colors">
+            済みを削除
+          </button>
+          <button id="clearAllBtn" type="button" class="text-[10px] font-medium text-stone-500 hover:text-rose-600 px-1.5 py-1 rounded-md hover:bg-rose-50 transition-colors">
+            全消去
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual Input Bar (入力確定後随時追加) -->
+      <form id="manualAddForm" class="shrink-0 px-3 py-2 bg-stone-50/80 border-b border-stone-200 flex items-center gap-1.5">
+        <input id="manualNameInput" type="text" placeholder="品名を入力して確定…" autocomplete="off"
+          class="flex-1 min-w-0 text-xs bg-white border border-stone-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 placeholder:text-stone-400" />
+        <input id="manualNoteInput" type="text" placeholder="備考(任意)" autocomplete="off"
+          class="w-24 sm:w-28 text-xs bg-white border border-stone-300 rounded-lg px-2 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 placeholder:text-stone-400" />
+        <button type="submit" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold px-3 py-2 rounded-lg transition-all shadow-sm">
+          追加
+        </button>
+      </form>
+
+      <!-- Top List Scrollable Area -->
+      <div id="resultListContainer" class="flex-1 min-h-0 overflow-y-auto pane-scroll px-3 py-2 space-y-1.5">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         BOTTOM PANE: スーパー定番アイテム選択エリア
+         ========================================================= -->
+    <section id="bottomPane" class="flex-1 min-h-0 flex flex-col bg-[#f6f7f4]">
+      <!-- Bottom Pane Header & Search -->
+      <div class="shrink-0 px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-xs font-bold text-stone-700 shrink-0">プリセット</span>
+          <span id="bottomPaneHint" class="text-[10px] text-stone-500 truncate">タップで上のリストへ追加</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="togglePresetEditBtn" type="button" class="text-[11px] font-semibold text-stone-700 hover:text-stone-900 bg-white border border-stone-300 hover:bg-stone-100 px-2 py-1 rounded-md transition-colors">
+            整理・並替
+          </button>
+          <button id="finishInputBtn" type="button" class="text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 px-3 py-1.5 rounded-lg shadow-sm transition-all">
+            全件入力了
+          </button>
+        </div>
+      </div>
+
+      <!-- Search + Category Tabs -->
+      <div class="shrink-0 px-3 pb-2 space-y-2 border-b border-stone-200/80">
+        <div class="relative">
+          <svg class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
+          </svg>
+          <input id="presetSearchInput" type="search" placeholder="プリセットを検索…"
+            class="w-full text-xs bg-white border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-stone-400" />
+        </div>
+
+        <div id="categoryTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Inline Quick Select & Save to Presets (新規入力→上段へ追加＋プリセット登録) -->
+      <form id="quickPresetForm" class="shrink-0 px-3 py-1.5 bg-white/85 border-b border-stone-200/80 flex items-center gap-1.5">
+        <input id="quickPresetNameInput" type="text" placeholder="プリセット外を入力して選択…" autocomplete="off"
+          class="flex-1 min-w-0 text-xs bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-stone-400" />
+        <select id="quickPresetCatSelect" aria-label="カテゴリ"
+          class="text-[11px] bg-white border border-stone-300 rounded-lg px-1.5 py-1.5 text-stone-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-[96px]">
+          <option value="野菜・果物">野菜・果物</option>
+          <option value="肉・魚">肉・魚</option>
+          <option value="乳製品・卵">乳製品・卵</option>
+          <option value="パン・麺・米">パン・麺・米</option>
+          <option value="調味料・乾物">調味料・乾物</option>
+          <option value="飲み物・お菓子">飲み物・お菓子</option>
+          <option value="日用品">日用品</option>
+          <option value="その他" selected>その他</option>
+        </select>
+        <button type="submit" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm">
+          選択
+        </button>
+      </form>
+
+      <!-- Bottom Preset Grid -->
+      <div id="presetGridContainer" class="flex-1 min-h-0 overflow-y-auto pane-scroll p-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed sm:absolute bottom-4 left-1/2 -translate-x-1/2 bg-stone-800/95 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg opacity-0 transition-opacity duration-200 z-50 whitespace-nowrap">
+    </div>
+
+    <!-- Settings / Supplementary Info Modal -->
+    <div id="settingsModal" class="hidden fixed sm:absolute inset-0 bg-black/40 backdrop-blur-[1px] z-40 flex items-end sm:items-center justify-center">
+      <div class="w-full sm:w-[92%] bg-white rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[85%] flex flex-col overflow-hidden animate-pop">
+        <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between">
+          <h2 class="text-sm font-bold text-stone-800">補足設定・便利な機能</h2>
+          <button id="closeSettingsBtn" type="button" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-500">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto pane-scroll space-y-4 text-xs">
+          <!-- Store / Memo -->
+          <div class="space-y-1.5">
+            <label for="settingStoreInput" class="block font-semibold text-stone-700">行くお店・買い物メモ（ヘッダーに表示）</label>
+            <input id="settingStoreInput" type="text" placeholder="例：〇〇スーパー / 特売日"
+              class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <!-- Budget Memo -->
+          <div class="space-y-1.5">
+            <label for="settingBudgetInput" class="block font-semibold text-stone-700">予算目安・補足メモ</label>
+            <input id="settingBudgetInput" type="text" placeholder="例：3,000円以内、ポイント5倍デー"
+              class="w-full border border-stone-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <!-- Toggles -->
+          <div class="space-y-2.5 pt-1">
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+              <div>
+                <div class="font-semibold text-stone-800">購入済みを自動で下へ移動</div>
+                <div class="text-[11px] text-stone-500">チェックを入れた品物をリストの下にまとめます</div>
+              </div>
+              <input id="settingSortChecked" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
+            </label>
+
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+              <div>
+                <div class="font-semibold text-stone-800">同じ品物の重複追加を許可</div>
+                <div class="text-[11px] text-stone-500">オフにすると、既存行の数量を＋1します</div>
+              </div>
+              <input id="settingAllowDuplicate" type="checkbox" class="w-4 h-4 accent-emerald-600 rounded" />
+            </label>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="pt-2 border-t border-stone-200 space-y-2">
+            <div class="font-semibold text-stone-700">データ管理</div>
+            <button id="copyListBtn" type="button" class="w-full px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100 transition-colors">
+              リストをコピー
+            </button>
+          </div>
+        </div>
+        <div class="px-4 py-3 border-t border-stone-200 bg-stone-50 flex justify-end">
+          <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors">
+            閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Clear Modal (replaces browser confirm()) -->
+    <div id="confirmModal" class="hidden fixed sm:absolute inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-white rounded-2xl shadow-xl p-4 space-y-3 animate-pop">
+        <h3 id="confirmTitle" class="text-sm font-bold text-stone-800">確認</h3>
+        <p id="confirmMessage" class="text-xs text-stone-600 leading-relaxed"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="confirmCancelBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">キャンセル</button>
+          <button id="confirmOkBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">削除する</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================
+    // Default Preset Data (Everyday Japanese Supermarket Items)
+    // =========================================================
+    const DEFAULT_PRESETS = [
+      // 野菜・果物
+      { id: 'p_onion', name: '玉ねぎ', category: '野菜・果物', icon: '🧅' },
+      { id: 'p_carrot', name: 'にんじん', category: '野菜・果物', icon: '🥕' },
+      { id: 'p_potato', name: 'じゃがいも', category: '野菜・果物', icon: '🥔' },
+      { id: 'p_cabbage', name: 'キャベツ', category: '野菜・果物', icon: '🥬' },
+      { id: 'p_lettuce', name: 'レタス', category: '野菜・果物', icon: '🥗' },
+      { id: 'p_tomato', name: 'トマト', category: '野菜・果物', icon: '🍅' },
+      { id: 'p_negi', name: '長ねぎ', category: '野菜・果物', icon: '🌱' },
+      { id: 'p_moyashi', name: 'もやし', category: '野菜・果物', icon: '🌾' },
+      { id: 'p_mushroom', name: 'きのこ類', category: '野菜・果物', icon: '🍄' },
+      { id: 'p_banana', name: 'バナナ', category: '野菜・果物', icon: '🍌' },
+      { id: 'p_apple', name: 'りんご', category: '野菜・果物', icon: '🍎' },
+
+      // 肉・魚
+      { id: 'p_pork', name: '豚こま肉', category: '肉・魚', icon: '🥩' },
+      { id: 'p_chicken', name: '鶏もも肉', category: '肉・魚', icon: '🍗' },
+      { id: 'p_mince', name: 'ひき肉', category: '肉・魚', icon: '🍖' },
+      { id: 'p_bacon', name: 'ベーコン・ハム', category: '肉・魚', icon: '🥓' },
+      { id: 'p_sausage', name: 'ウインナー', category: '肉・魚', icon: '🌭' },
+      { id: 'p_salmon', name: '鮭切り身', category: '肉・魚', icon: '🐟' },
+      { id: 'p_saba', name: 'さば', category: '肉・魚', icon: '🐠' },
+
+      // 乳製品・卵
+      { id: 'p_egg', name: 'たまご', category: '乳製品・卵', icon: '🥚' },
+      { id: 'p_milk', name: '牛乳', category: '乳製品・卵', icon: '🥛' },
+      { id: 'p_yogurt', name: 'ヨーグルト', category: '乳製品・卵', icon: '🥣' },
+      { id: 'p_cheese', name: 'チーズ', category: '乳製品・卵', icon: '🧀' },
+      { id: 'p_butter', name: 'バター', category: '乳製品・卵', icon: '🧈' },
+      { id: 'p_tofu', name: '豆腐', category: '乳製品・卵', icon: '⬜' },
+      { id: 'p_natto', name: '納豆', category: '乳製品・卵', icon: '🫘' },
+
+      // パン・麺・米
+      { id: 'p_bread', name: '食パン', category: 'パン・麺・米', icon: '🍞' },
+      { id: 'p_rice', name: 'お米', category: 'パン・麺・米', icon: '🍚' },
+      { id: 'p_udon', name: 'うどん', category: 'パン・麺・米', icon: '🍜' },
+      { id: 'p_pasta', name: 'パスタ', category: 'パン・麺・米', icon: '🍝' },
+      { id: 'p_ramen', name: 'ラーメン', category: 'パン・麺・米', icon: '🍥' },
+
+      // 調味料・乾物
+      { id: 'p_soy', name: '醤油', category: '調味料・乾物', icon: '🍾' },
+      { id: 'p_miso', name: '味噌', category: '調味料・乾物', icon: '🍲' },
+      { id: 'p_oil', name: 'サラダ油', category: '調味料・乾物', icon: '🫗' },
+      { id: 'p_mayo', name: 'マヨネーズ', category: '調味料・乾物', icon: '🧴' },
+      { id: 'p_ketchup', name: 'ケチャップ', category: '調味料・乾物', icon: '🍅' },
+      { id: 'p_sugar', name: '砂糖・塩', category: '調味料・乾物', icon: '🧂' },
+      { id: 'p_curry', name: 'カレールー', category: '調味料・乾物', icon: '🍛' },
+
+      // 飲み物・お菓子
+      { id: 'p_tea', name: 'お茶・水', category: '飲み物・お菓子', icon: '🍵' },
+      { id: 'p_coffee', name: 'コーヒー', category: '飲み物・お菓子', icon: '☕' },
+      { id: 'p_juice', name: 'ジュース', category: '飲み物・お菓子', icon: '🧃' },
+      { id: 'p_snack', name: 'お菓子', category: '飲み物・お菓子', icon: '🍪' },
+      { id: 'p_ice', name: 'アイス', category: '飲み物・お菓子', icon: '🍨' },
+
+      // 日用品
+      { id: 'p_tissue', name: 'ティッシュ', category: '日用品', icon: '🧻' },
+      { id: 'p_toilet', name: 'トイレットペーパー', category: '日用品', icon: '🧻' },
+      { id: 'p_dishsoap', name: '食器用洗剤', category: '日用品', icon: '🫧' },
+      { id: 'p_laundry', name: '洗濯洗剤', category: '日用品', icon: '🧺' },
+      { id: 'p_trashbag', name: 'ゴミ袋', category: '日用品', icon: '🗑️' },
+      { id: 'p_wrap', name: '食品ラップ', category: '日用品', icon: '📦' }
+    ];
+
+    const CATEGORIES = ['すべて', '野菜・果物', '肉・魚', '乳製品・卵', 'パン・麺・米', '調味料・乾物', '飲み物・お菓子', '日用品', 'その他'];
+    const STORAGE_KEY = 'shopping_helper_state_v1';
+
+    // =========================================================
+    // Application State
+    // =========================================================
+    let state = {
+      items: [
+        { id: 'init_1', name: '牛乳', icon: '🥛', note: '低脂肪 1本', qty: 1, checked: false, presetId: 'p_milk' },
+        { id: 'init_2', name: 'たまご', icon: '🥚', note: '10個入り', qty: 1, checked: false, presetId: 'p_egg' },
+        { id: 'init_3', name: '食パン', icon: '🍞', note: '6枚切り', qty: 1, checked: false, presetId: 'p_bread' }
+      ],
+      presets: [...DEFAULT_PRESETS],
+      activeCategory: 'すべて',
+      searchQuery: '',
+      listFilter: 'all',
+      presetEditMode: false,
+      fullListMode: false,
+      shoppingMode: false,
+      settings: {
+        storeName: '',
+        budgetMemo: '',
+        sortCheckedToBottom: true,
+        allowDuplicate: false
+      }
+    };
+
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items)) state.items = parsed.items;
+        if (parsed && Array.isArray(parsed.presets) && parsed.presets.length > 0) state.presets = parsed.presets;
+        if (parsed && typeof parsed.shoppingMode === 'boolean') state.shoppingMode = parsed.shoppingMode;
+        if (parsed && parsed.settings) {
+          state.settings = { ...state.settings, ...parsed.settings };
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          items: state.items,
+          presets: state.presets,
+          shoppingMode: state.shoppingMode,
+          settings: state.settings
+        }));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1700);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================
+    // Mutations
+    // =========================================================
+    function addItem({ name, icon = '🛒', note = '', presetId = null }) {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+
+      if (!state.settings.allowDuplicate) {
+        const existing = state.items.find(it =>
+          (presetId && it.presetId === presetId && !it.checked) ||
+          (!presetId && it.name === trimmed && !it.checked)
+        );
+        if (existing) {
+          existing.qty += 1;
+          if (note.trim() && !existing.note) existing.note = note.trim();
+          saveState();
+          render();
+          showToast(`${trimmed} の数量を ${existing.qty} にしました`);
+          return;
+        }
+      }
+
+      const newItem = {
+        id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: trimmed,
+        icon,
+        note: note.trim(),
+        qty: 1,
+        checked: false,
+        presetId
+      };
+      state.items.unshift(newItem);
+      saveState();
+      render();
+      showToast(`「${trimmed}」を追加しました`);
+    }
+
+    function toggleItemChecked(id) {
+      const item = state.items.find(it => it.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      saveState();
+      render();
+    }
+
+    function updateItemNote(id, newNote) {
+      const item = state.items.find(it => it.id === id);
+      if (!item) return;
+      item.note = newNote;
+      saveState();
+    }
+
+    function changeItemQty(id, delta) {
+      const item = state.items.find(it => it.id === id);
+      if (!item) return;
+      const next = item.qty + delta;
+      if (next <= 0) {
+        removeItem(id);
+        return;
+      }
+      item.qty = next;
+      saveState();
+      render();
+    }
+
+    function removeItem(id) {
+      state.items = state.items.filter(it => it.id !== id);
+      saveState();
+      render();
+    }
+
+    function clearCheckedItems() {
+      state.items = state.items.filter(it => !it.checked);
+      saveState();
+      render();
+      showToast('購入済みを削除しました');
+    }
+
+    function clearAllItems() {
+      state.items = [];
+      saveState();
+      render();
+      showToast('リストを空にしました');
+    }
+
+    // =========================================================
+    // Rendering
+    // =========================================================
+    function renderHeader() {
+      const storeBadge = document.getElementById('storeBadge');
+      const headerSub = document.getElementById('headerSub');
+      const modeBtn = document.getElementById('modeToggleBtn');
+      const modeDot = document.getElementById('modeDot');
+      const modeLabel = document.getElementById('modeLabel');
+
+      if (state.settings.storeName.trim()) {
+        storeBadge.textContent = state.settings.storeName.trim();
+        storeBadge.classList.remove('hidden');
+      } else {
+        storeBadge.classList.add('hidden');
+      }
+
+      if (state.settings.budgetMemo.trim()) {
+        headerSub.textContent = state.settings.budgetMemo.trim();
+      } else {
+        headerSub.textContent = state.shoppingMode ? 'カゴに入れたらタップでチェック' : '上下分割・タップで追加';
+      }
+
+      if (state.shoppingMode) {
+        modeBtn.className = 'text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition-colors flex items-center gap-1 bg-emerald-600 text-white border-emerald-600 shadow-sm';
+        modeDot.className = 'w-2 h-2 rounded-full bg-white animate-pulse';
+        modeLabel.textContent = 'お買い物中';
+      } else {
+        modeBtn.className = 'text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition-colors flex items-center gap-1 bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200';
+        modeDot.className = 'w-2 h-2 rounded-full bg-stone-400';
+        modeLabel.textContent = '作成中';
+      }
+    }
+
+    function renderTopList() {
+      const container = document.getElementById('resultListContainer');
+      const countBadge = document.getElementById('countBadge');
+      const checkedCountText = document.getElementById('checkedCountText');
+      const clearCheckedBtn = document.getElementById('clearCheckedBtn');
+
+      const total = state.items.length;
+      const checkedCount = state.items.filter(it => it.checked).length;
+      const uncheckedCount = total - checkedCount;
+
+      countBadge.textContent = `${total}点`;
+      if (total > 0) {
+        checkedCountText.textContent = `未${uncheckedCount}/済${checkedCount}`;
+        checkedCountText.classList.remove('hidden');
+      } else {
+        checkedCountText.classList.add('hidden');
+      }
+      if (checkedCount > 0) {
+        clearCheckedBtn.classList.remove('hidden');
+      } else {
+        clearCheckedBtn.classList.add('hidden');
+      }
+
+      // Sync filter pill styles
+      document.querySelectorAll('#listFilterGroup [data-list-filter]').forEach(btn => {
+        const active = btn.dataset.listFilter === state.listFilter;
+        btn.className = active
+          ? 'px-1.5 py-0.5 rounded-md bg-emerald-600 text-white'
+          : 'px-1.5 py-0.5 rounded-md text-stone-600 hover:bg-stone-100';
+      });
+
+      if (total === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-6 px-4 text-stone-400">
+            <p class="text-xs font-semibold text-stone-500">まだ買い物リストは空です</p>
+            <p class="text-[11px] mt-0.5">上の入力欄で確定するか、下の定番品をタップして追加してください</p>
+          </div>
+        `;
+        return;
+      }
+
+      let displayItems = state.items.filter(it => {
+        if (state.listFilter === 'unchecked') return !it.checked;
+        if (state.listFilter === 'checked') return it.checked;
+        return true;
+      });
+
+      if (displayItems.length === 0) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-6 px-4 text-stone-400">
+            <p class="text-xs font-semibold text-stone-500">${state.listFilter === 'checked' ? '購入済みの品物はまだありません' : '未購入の品物はありません'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.settings.sortCheckedToBottom && state.listFilter === 'all') {
+        displayItems.sort((a, b) => Number(a.checked) - Number(b.checked));
+      }
+
+      container.innerHTML = displayItems.map(item => {
+        const rowBg = item.checked
+          ? 'bg-stone-100/80 border-stone-200/70 opacity-70'
+          : 'bg-white border-stone-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)]';
+        const titleClass = item.checked ? 'line-through text-stone-400' : 'text-stone-800';
+        const padClass = state.shoppingMode ? 'py-2.5 px-2.5' : 'py-2 px-2.5';
+
+        return `
+          <div class="rounded-xl border ${rowBg} ${padClass} transition-all" data-item-id="${escapeHtml(item.id)}">
+            <div class="flex items-center gap-2">
+              <!-- 既済・未済 Checkbox -->
+              <button type="button" data-action="toggle" data-id="${escapeHtml(item.id)}"
+                class="h-6 px-1.5 rounded-full border flex items-center justify-center gap-0.5 shrink-0 text-[10px] font-bold transition-colors ${
+                  item.checked
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'border-stone-300 hover:border-emerald-500 bg-white text-stone-500'
+                }" aria-label="購入の既未済切替">
+                ${item.checked
+                  ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>済</span>'
+                  : '<span class="w-2.5 h-2.5 rounded-full border border-stone-400 inline-block"></span><span>未</span>'}
+              </button>
+
+              <!-- Name (Text only) -->
+              <div class="flex items-center min-w-0 flex-1 cursor-pointer" data-action="toggle" data-id="${escapeHtml(item.id)}">
+                <span class="text-[13px] font-semibold truncate ${titleClass}">${escapeHtml(item.name)}</span>
+              </div>
+
+              <!-- Qty Stepper -->
+              <div class="flex items-center gap-1 shrink-0 bg-stone-100 rounded-lg px-1 py-0.5">
+                <button type="button" data-action="qty-dec" data-id="${escapeHtml(item.id)}"
+                  class="w-6 h-6 rounded text-stone-600 hover:bg-white font-bold text-xs flex items-center justify-center">−</button>
+                <span class="text-xs font-bold text-stone-700 min-w-[16px] text-center">${item.qty}</span>
+                <button type="button" data-action="qty-inc" data-id="${escapeHtml(item.id)}"
+                  class="w-6 h-6 rounded text-stone-600 hover:bg-white font-bold text-xs flex items-center justify-center">＋</button>
+              </div>
+
+              <!-- Delete -->
+              <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}"
+                class="w-6 h-6 rounded-full text-stone-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0 text-xs" aria-label="削除">
+                ✕
+              </button>
+            </div>
+
+            <!-- Per-row Remarks / Notes Input (各行に備考欄) -->
+            <div class="mt-1.5 pl-8 flex items-center gap-1.5">
+              <span class="text-[10px] font-semibold text-stone-400 shrink-0">備考</span>
+              <input type="text" data-action="note" data-id="${escapeHtml(item.id)}"
+                value="${escapeHtml(item.note || '')}"
+                placeholder="任意入力（メーカー・量・特売など）"
+                class="w-full text-[11px] bg-stone-50/90 focus:bg-white border border-stone-200/90 focus:border-emerald-400 rounded-md px-2 py-1 text-stone-700 placeholder:text-stone-400 focus:outline-none transition-colors" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = state.activeCategory === cat;
+        return `
+          <button type="button" data-cat="${escapeHtml(cat)}"
+            class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-colors ${
+              active
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-100'
+            }">
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPresetGrid() {
+      const container = document.getElementById('presetGridContainer');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = state.presets.filter(p => {
+        const matchCat = state.activeCategory === 'すべて' || p.category === state.activeCategory;
+        const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-8 text-center text-stone-400 text-xs">
+            該当する定番品がありません。<br>上の「品名を入力して確定」から直接追加できます。
+          </div>
+        `;
+        return;
+      }
+
+      // Count how many times each preset is currently in the active (unchecked) top list
+      const activeCounts = {};
+      state.items.forEach(it => {
+        if (!it.checked && it.presetId) {
+          activeCounts[it.presetId] = (activeCounts[it.presetId] || 0) + it.qty;
+        }
+      });
+
+      // Update edit mode button & hint
+      const editBtn = document.getElementById('togglePresetEditBtn');
+      const hintEl = document.getElementById('bottomPaneHint');
+      if (state.presetEditMode) {
+        editBtn.textContent = '並替完了';
+        editBtn.className = 'text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 border border-amber-600 px-2.5 py-1 rounded-md transition-colors shadow-sm';
+        hintEl.textContent = 'ドラッグ・矢印で移動 / ✕で削除';
+        hintEl.className = 'text-[10px] text-amber-700 font-semibold truncate';
+      } else {
+        editBtn.textContent = '整理・並替';
+        editBtn.className = 'text-[11px] font-semibold text-stone-700 hover:text-stone-900 bg-white border border-stone-300 hover:bg-stone-100 px-2 py-1 rounded-md transition-colors';
+        hintEl.textContent = 'タップで上のリストへ追加';
+        hintEl.className = 'text-[10px] text-stone-500 truncate';
+      }
+
+      if (state.presetEditMode) {
+        container.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            ${filtered.map((p, idx) => `
+              <div draggable="true" data-drag-preset-id="${escapeHtml(p.id)}"
+                class="relative rounded-xl border border-amber-300 bg-amber-50/40 p-2 pt-3 flex flex-col items-center justify-between text-center gap-1.5 min-h-[82px] cursor-grab active:cursor-grabbing shadow-sm select-none">
+                <button type="button" data-preset-action="delete" data-preset-id="${escapeHtml(p.id)}"
+                  class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold flex items-center justify-center shadow" aria-label="プリセット削除">✕</button>
+                <div class="flex flex-col items-center gap-0.5">
+                  <span class="text-lg leading-none">${escapeHtml(p.icon || '🛒')}</span>
+                  <span class="text-[11px] font-semibold text-stone-800 leading-tight line-clamp-1">${escapeHtml(p.name)}</span>
+                </div>
+                <div class="flex items-center justify-center gap-1 w-full">
+                  <button type="button" data-preset-action="left" data-preset-id="${escapeHtml(p.id)}" ${idx === 0 ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-white border border-stone-300 text-[10px] font-bold text-stone-700 hover:bg-stone-100 disabled:opacity-30" title="前へ">◀</button>
+                  <button type="button" data-preset-action="top" data-preset-id="${escapeHtml(p.id)}" ${idx === 0 ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-white border border-amber-300 text-[10px] font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-30" title="先頭へ">▲</button>
+                  <button type="button" data-preset-action="right" data-preset-id="${escapeHtml(p.id)}" ${idx === filtered.length - 1 ? 'disabled' : ''}
+                    class="px-1.5 py-0.5 rounded bg-white border border-stone-300 text-[10px] font-bold text-stone-700 hover:bg-stone-100 disabled:opacity-30" title="後ろへ">▶</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-cols-3 gap-2">
+          ${filtered.map(p => {
+            const count = activeCounts[p.id] || 0;
+            const selectedStyle = count > 0
+              ? 'bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500/30'
+              : 'bg-white border-stone-200 hover:border-emerald-300 hover:bg-emerald-50/30';
+
+            return `
+              <button type="button" data-preset-id="${escapeHtml(p.id)}"
+                class="relative rounded-xl border ${selectedStyle} p-2 flex flex-col items-center justify-center text-center gap-1 min-h-[64px] active:scale-95 transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                ${count > 0 ? `<span class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">${count}</span>` : ''}
+                <span class="text-xl leading-none">${escapeHtml(p.icon || '🛒')}</span>
+                <span class="text-[11px] font-semibold text-stone-800 leading-tight line-clamp-2">${escapeHtml(p.name)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderLayoutMode() {
+      const topPane = document.getElementById('topPane');
+      const bottomPane = document.getElementById('bottomPane');
+      const returnBar = document.getElementById('fullListReturnBar');
+      if (state.fullListMode) {
+        bottomPane.classList.add('hidden');
+        returnBar.classList.remove('hidden');
+        topPane.classList.remove('border-b-4', 'border-stone-200/90');
+      } else {
+        bottomPane.classList.remove('hidden');
+        returnBar.classList.add('hidden');
+        topPane.classList.add('border-b-4', 'border-stone-200/90');
+      }
+    }
+
+    function render() {
+      renderLayoutMode();
+      renderHeader();
+      renderTopList();
+      renderCategoryTabs();
+      renderPresetGrid();
+    }
+
+    // =========================================================
+    // Confirm Modal Helper
+    // =========================================================
+    function openConfirm(title, message, okLabel, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      document.getElementById('confirmOkBtn').textContent = okLabel;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      confirmCallback = null;
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    // =========================================================
+    // Event Listeners
+    // =========================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      render();
+
+      // Manual add form
+      document.getElementById('manualAddForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('manualNameInput');
+        const noteEl = document.getElementById('manualNoteInput');
+        if (!nameEl.value.trim()) {
+          nameEl.focus();
+          return;
+        }
+        addItem({ name: nameEl.value, note: noteEl.value, icon: '📝' });
+        nameEl.value = '';
+        noteEl.value = '';
+        nameEl.focus();
+      });
+
+      // Top list interactions (delegated)
+      const listContainer = document.getElementById('resultListContainer');
+      listContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        if (action === 'toggle') toggleItemChecked(id);
+        else if (action === 'qty-inc') changeItemQty(id, 1);
+        else if (action === 'qty-dec') changeItemQty(id, -1);
+        else if (action === 'delete') removeItem(id);
+      });
+
+      listContainer.addEventListener('input', (e) => {
+        const input = e.target.closest('input[data-action="note"]');
+        if (!input) return;
+        updateItemNote(input.dataset.id, input.value);
+      });
+
+      // Clear buttons
+      document.getElementById('clearCheckedBtn').addEventListener('click', () => {
+        clearCheckedItems();
+      });
+
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        if (state.items.length === 0) return;
+        openConfirm('リストを全消去', '結果リストの品物をすべて削除しますか？', 'すべて削除', clearAllItems);
+      });
+
+      // Category tabs
+      document.getElementById('categoryTabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cat]');
+        if (!btn) return;
+        state.activeCategory = btn.dataset.cat;
+        renderCategoryTabs();
+        renderPresetGrid();
+      });
+
+      // Search input
+      document.getElementById('presetSearchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderPresetGrid();
+      });
+
+      // Top list 既済・未済 filter
+      document.getElementById('listFilterGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-list-filter]');
+        if (!btn) return;
+        state.listFilter = btn.dataset.listFilter;
+        renderTopList();
+      });
+
+      // Full-screen shopping list mode ("全件入力了" <-> "プリセットに戻る")
+      document.getElementById('finishInputBtn').addEventListener('click', () => {
+        state.fullListMode = true;
+        state.presetEditMode = false;
+        render();
+      });
+
+      document.getElementById('backToPresetBtn').addEventListener('click', () => {
+        state.fullListMode = false;
+        render();
+      });
+
+      // Toggle preset edit/reorder mode
+      document.getElementById('togglePresetEditBtn').addEventListener('click', () => {
+        state.presetEditMode = !state.presetEditMode;
+        renderPresetGrid();
+      });
+
+      function movePresetRelative(presetId, direction) {
+        const q = state.searchQuery.trim().toLowerCase();
+        const visible = state.presets.filter(p => {
+          const matchCat = state.activeCategory === 'すべて' || p.category === state.activeCategory;
+          const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+          return matchCat && matchSearch;
+        });
+        const vIdx = visible.findIndex(p => p.id === presetId);
+        if (vIdx === -1) return;
+
+        const srcIdx = state.presets.findIndex(p => p.id === presetId);
+        if (srcIdx === -1) return;
+
+        if (direction === 'top') {
+          const [moved] = state.presets.splice(srcIdx, 1);
+          const firstVisible = visible[0];
+          const targetIdx = firstVisible ? state.presets.findIndex(p => p.id === firstVisible.id) : 0;
+          state.presets.splice(Math.max(0, targetIdx), 0, moved);
+        } else {
+          const neighbor = direction === 'left' ? visible[vIdx - 1] : visible[vIdx + 1];
+          if (!neighbor) return;
+          const dstIdx = state.presets.findIndex(p => p.id === neighbor.id);
+          if (dstIdx === -1) return;
+          const [moved] = state.presets.splice(srcIdx, 1);
+          const insertAt = state.presets.findIndex(p => p.id === neighbor.id);
+          state.presets.splice(direction === 'left' ? insertAt : insertAt + 1, 0, moved);
+        }
+        saveState();
+        renderPresetGrid();
+      }
+
+      // Preset grid tap / edit actions
+      const presetGrid = document.getElementById('presetGridContainer');
+      presetGrid.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('[data-preset-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.dataset.presetAction;
+          const pid = actionBtn.dataset.presetId;
+          if (action === 'delete') {
+            const target = state.presets.find(p => p.id === pid);
+            state.presets = state.presets.filter(p => p.id !== pid);
+            saveState();
+            renderPresetGrid();
+            if (target) showToast(`「${target.name}」をプリセットから削除しました`);
+          } else if (action === 'left' || action === 'right' || action === 'top') {
+            movePresetRelative(pid, action);
+          }
+          return;
+        }
+
+        if (state.presetEditMode) return;
+        const btn = e.target.closest('[data-preset-id]');
+        if (!btn) return;
+        const preset = state.presets.find(p => p.id === btn.dataset.presetId);
+        if (!preset) return;
+        addItem({ name: preset.name, icon: preset.icon, presetId: preset.id });
+      });
+
+      // Drag & Drop reordering in preset edit mode
+      let draggedPresetId = null;
+      presetGrid.addEventListener('dragstart', (e) => {
+        const card = e.target.closest('[data-drag-preset-id]');
+        if (!card) return;
+        draggedPresetId = card.dataset.dragPresetId;
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', draggedPresetId);
+        }
+        card.classList.add('opacity-50');
+      });
+
+      presetGrid.addEventListener('dragend', (e) => {
+        const card = e.target.closest('[data-drag-preset-id]');
+        if (card) card.classList.remove('opacity-50');
+        draggedPresetId = null;
+      });
+
+      presetGrid.addEventListener('dragover', (e) => {
+        if (!state.presetEditMode || !draggedPresetId) return;
+        e.preventDefault();
+      });
+
+      presetGrid.addEventListener('drop', (e) => {
+        if (!state.presetEditMode || !draggedPresetId) return;
+        e.preventDefault();
+        const targetCard = e.target.closest('[data-drag-preset-id]');
+        if (!targetCard) return;
+        const targetId = targetCard.dataset.dragPresetId;
+        if (!targetId || targetId === draggedPresetId) return;
+        const fromIdx = state.presets.findIndex(p => p.id === draggedPresetId);
+        const toIdx = state.presets.findIndex(p => p.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const [moved] = state.presets.splice(fromIdx, 1);
+        state.presets.splice(toIdx, 0, moved);
+        draggedPresetId = null;
+        saveState();
+        renderPresetGrid();
+      });
+
+      // Mode toggle
+      document.getElementById('modeToggleBtn').addEventListener('click', () => {
+        state.shoppingMode = !state.shoppingMode;
+        saveState();
+        renderHeader();
+        renderTopList();
+        showToast(state.shoppingMode ? 'お買い物中モードにしました' : '作成モードに戻しました');
+      });
+
+      // Settings modal
+      const settingsModal = document.getElementById('settingsModal');
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        document.getElementById('settingStoreInput').value = state.settings.storeName;
+        document.getElementById('settingBudgetInput').value = state.settings.budgetMemo;
+        document.getElementById('settingSortChecked').checked = state.settings.sortCheckedToBottom;
+        document.getElementById('settingAllowDuplicate').checked = state.settings.allowDuplicate;
+        settingsModal.classList.remove('hidden');
+      });
+
+      function closeAndSaveSettings() {
+        state.settings.storeName = document.getElementById('settingStoreInput').value;
+        state.settings.budgetMemo = document.getElementById('settingBudgetInput').value;
+        state.settings.sortCheckedToBottom = document.getElementById('settingSortChecked').checked;
+        state.settings.allowDuplicate = document.getElementById('settingAllowDuplicate').checked;
+        saveState();
+        settingsModal.classList.add('hidden');
+        render();
+      }
+
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeAndSaveSettings);
+      document.getElementById('saveSettingsBtn').addEventListener('click', closeAndSaveSettings);
+
+      // Copy list to clipboard
+      document.getElementById('copyListBtn').addEventListener('click', () => {
+        if (state.items.length === 0) {
+          showToast('コピーする品物がありません');
+          return;
+        }
+        const text = state.items.map(it => {
+          const mark = it.checked ? '☑' : '☐';
+          const qty = it.qty > 1 ? ` ×${it.qty}` : '';
+          const note = it.note ? `（${it.note}）` : '';
+          return `${mark} ${it.name}${qty}${note}`;
+        }).join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('リストをコピーしました');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('リストをコピーしました');
+        } catch (e) {
+          showToast('コピーできませんでした');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Inline quick select & save to presets
+      document.getElementById('quickPresetForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('quickPresetNameInput');
+        const catEl = document.getElementById('quickPresetCatSelect');
+        const name = nameEl.value.trim();
+        if (!name) {
+          nameEl.focus();
+          return;
+        }
+        let targetPreset = state.presets.find(p => p.name === name);
+        let isNew = false;
+        if (!targetPreset) {
+          targetPreset = {
+            id: 'p_custom_' + Date.now(),
+            name,
+            category: catEl.value || 'その他',
+            icon: '🛒'
+          };
+          state.presets.unshift(targetPreset);
+          state.activeCategory = 'すべて';
+          state.searchQuery = '';
+          document.getElementById('presetSearchInput').value = '';
+          isNew = true;
+        }
+        nameEl.value = '';
+        addItem({ name: targetPreset.name, icon: targetPreset.icon, presetId: targetPreset.id });
+        if (isNew) {
+          showToast(`「${name}」を上段に追加し、プリセットに登録しました`);
+        }
+      });
+
+      // Confirm modal buttons
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+    });
+  </script>
+</body>
+</html>
